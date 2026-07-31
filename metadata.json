@@ -1,0 +1,6 @@
+{
+  "name": "Explain This Repo",
+  "description": "Instant plain-English summaries, tech stack detection, and suggested first PRs for public GitHub repositories.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
