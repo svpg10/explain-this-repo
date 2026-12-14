@@ -15,6 +15,7 @@ export default defineConfig(({mode}) => {
     },
     define: {
       'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY || ''),
+      'process.env.GITHUB_READ_TOKEN': JSON.stringify(env.GITHUB_READ_TOKEN || ''),
     },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.

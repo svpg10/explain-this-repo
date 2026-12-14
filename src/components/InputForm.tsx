@@ -1,17 +1,11 @@
 import React from 'react';
-import { ChevronDown,ChevronUp, Link as LinkIcon, Settings } from 'lucide-react';
+import { Link as LinkIcon } from 'lucide-react';
 
 interface InputFormProps {
   url: string;
   setUrl: (url: string) => void;
-  geminiKey: string;
-  setGeminiKey: (key: string) => void;
-  token: string;
-  setToken: (token: string) => void;
   onSubmit: (urlToSubmit?: string) => void;
   isLoading: boolean;
-  showAdvanced: boolean;
-  setShowAdvanced: (show: boolean) => void;
 }
 
 const PRESETS = [
@@ -24,14 +18,8 @@ const PRESETS = [
 export const InputForm: React.FC<InputFormProps> = ({
   url,
   setUrl,
-  geminiKey,
-  setGeminiKey,
-  token,
-  setToken,
   onSubmit,
   isLoading,
-  showAdvanced,
-  setShowAdvanced,
 }) => {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -97,53 +85,6 @@ export const InputForm: React.FC<InputFormProps> = ({
           ))}
         </div>
 
-        <div className="pt-4 border-t border-outline-variant">
-          <button
-            type="button"
-            onClick={() => setShowAdvanced(!showAdvanced)}
-            aria-expanded={showAdvanced}
-            className="flex min-h-11 items-center gap-2 rounded-lg text-sm text-on-surface-variant hover:text-on-surface transition-colors"
-          >
-            <Settings className="w-4 h-4" />
-            <span>Advanced: add your keys</span>
-            {showAdvanced ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-          </button>
-
-          {showAdvanced && (
-            <div className="mt-2 space-y-2">
-              <label htmlFor="gemini-key" className="block text-sm font-medium">
-                Gemini API key
-              </label>
-              <input
-                id="gemini-key"
-                type="password"
-                autoFocus
-                value={geminiKey}
-                onChange={(e) => setGeminiKey(e.target.value)}
-                autoComplete="off"
-                className="field font-mono text-sm"
-              />
-              <p className="text-sm text-on-surface-variant leading-relaxed pb-2">
-                Needed to write summaries. Sent to Google and kept in this browser, so only save it on your own computer
-              </p>
-
-              <label htmlFor="github-token" className="block text-sm font-medium">
-                Personal access token (classic or fine-grained)
-              </label>
-              <input
-                id="github-token"
-                type="password"
-                value={token}
-                onChange={(e) => setToken(e.target.value)}
-                placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
-                className="field font-mono text-sm"
-              />
-              <p className="text-sm text-on-surface-variant leading-relaxed">
-                Sent to GitHub as an <code className="font-mono text-xs">Authorization: Bearer</code> header and kept in this browser. Raises the API limit from 60 to 5,000 requests an hour
-              </p>
-            </div>
-          )}
-        </div>
       </form>
     </div>
   );

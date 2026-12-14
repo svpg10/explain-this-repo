@@ -52,7 +52,7 @@ export async function analyzeRepository(
   const apiKey = (customApiKey && customApiKey.trim()) || process.env.GEMINI_API_KEY || '';
 
   if (!apiKey) {
-    throw new Error('No Gemini key is set, so the summary cannot be written. Add your key under "Advanced: add your keys"');
+    throw new Error('No Gemini key is set, so the summary cannot be written. Add GEMINI_API_KEY to .env.local');
   }
 
   const ai = new GoogleGenAI({

@@ -1,13 +1,12 @@
 import React from 'react';
-import { AlertTriangle, Key } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import { RateLimitInfo } from '../types';
 
 interface RateLimitBannerProps {
   rateLimit: RateLimitInfo;
-  onOpenAdvanced?: () => void;
 }
 
-export const RateLimitBanner: React.FC<RateLimitBannerProps> = ({ rateLimit, onOpenAdvanced }) => {
+export const RateLimitBanner: React.FC<RateLimitBannerProps> = ({ rateLimit }) => {
   if (rateLimit.remaining === null || rateLimit.remaining >= 5) {
     return null;
   }
@@ -29,15 +28,9 @@ export const RateLimitBanner: React.FC<RateLimitBannerProps> = ({ rateLimit, onO
             : `GitHub rate limit low: ${rateLimit.remaining}/${rateLimit.limit || 60} remaining`}
         </p>
         <p className="text-on-surface-variant">
-          A personal access token raises your limit to 5,000 requests an hour
+          Add GITHUB_READ_TOKEN to .env.local to raise it to 5,000 requests an hour
         </p>
       </div>
-      {onOpenAdvanced && (
-        <button onClick={onOpenAdvanced} className="btn">
-          <Key className="w-4 h-4" />
-          <span>Add token</span>
-        </button>
-      )}
     </div>
   );
 };

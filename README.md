@@ -57,7 +57,11 @@ Then start it:
 npm run dev        # open http://localhost:3000
 ```
 
-You can also paste the key into **Advanced: add your keys** in the app. A GitHub token added there raises GitHub's limit from 60 to 5,000 requests an hour.
+GitHub allows 60 requests an hour without a token. To get 5,000, add a read-only token to the same file:
+
+```
+GITHUB_READ_TOKEN=your-token-here
+```
 
 | Command | What it does |
 |---|---|
@@ -86,7 +90,7 @@ Built with React 19, TypeScript, Vite, Tailwind CSS and the Google Gen AI SDK. N
 
 ## Status and limits
 
-- **Run it on your own computer. Do not deploy it with a key.** There is no backend, so a key in `.env.local` is built into the browser code.
+- **Run it on your own computer. Do not deploy it with a key.** There is no backend, so any key or token in `.env.local` is built into the browser code.
 - Public repositories only.
 - Only the first 4,000 characters of the README and up to 150 entries of the file list are read.
 - The chat sees the README and file names, not the contents of the files.

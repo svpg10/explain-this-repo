@@ -18,12 +18,12 @@ import { analyzeRepository, chatWithRepo } from './services/gemini';
 import { loadSaved, saveResult, SavedResult } from './services/storage';
 import { AppError, ChatMessage, RateLimitInfo } from './types';
 
+// Optional, from .env.local; raises GitHub's limit from 60 to 5,000 requests an hour
+const token = process.env.GITHUB_READ_TOKEN || undefined;
+
 export default function App() {
   const [url, setUrl] = useState('');
-  const [token, setToken] = useState(() => localStorage.getItem('github_token') || '');
-  const [geminiKey, setGeminiKey] = useState(() => localStorage.getItem('gemini_key') || '');
   const [isLoading, setIsLoading] = useState(false);
-  const [showAdvanced, setShowAdvanced] = useState(false);
 
   const [rateLimit, setRateLimit] = useState<RateLimitInfo>({
     remaining: null,
@@ -69,22 +69,11 @@ export default function App() {
     }
   }, [darkMode]);
 
-  // Persist token if user enters one
+  // Keys now come from .env.local, so drop any that an earlier version saved in the browser
   useEffect(() => {
-    if (token) {
-      localStorage.setItem('github_token', token);
-    } else {
-      localStorage.removeItem('github_token');
-    }
-  }, [token]);
-
-  useEffect(() => {
-    if (geminiKey) {
-      localStorage.setItem('gemini_key', geminiKey);
-    } else {
-      localStorage.removeItem('gemini_key');
-    }
-  }, [geminiKey]);
+    localStorage.removeItem('github_token');
+    localStorage.removeItem('gemini_key');
+  }, []);
 
   const show = (key: string, data: SavedResult | null) => {
     setSaved(data);
@@ -140,7 +129,7 @@ export default function App() {
 
       // 3. Gemini explainer
       setLoadingStep(2);
-      const result = await analyzeRepository(parsed.owner, parsed.repo, readmeRes.content, treeRes.treeListing, geminiKey);
+      const result = await analyzeRepository(parsed.owner, parsed.repo, readmeRes.content, treeRes.treeListing);
 
       const data: SavedResult = {
         savedAt: new Date().toISOString(),
@@ -207,8 +196,7 @@ export default function App() {
         saved.readmeContent,
         saved.treeListing,
         newHistory,
-        text,
-        geminiKey
+        text
       );
 
       const assistantMessage: ChatMessage = {
@@ -234,12 +222,6 @@ export default function App() {
     clearChat();
   };
 
-  // The token field lives in the input form, which is hidden while a result is showing
-  const openAdvanced = () => {
-    setShowAdvanced(true);
-    if (saved) handleReset();
-  };
-
   return (
     <div className="min-h-screen flex flex-col font-sans selection:bg-primary/25">
       <Header
@@ -253,7 +235,7 @@ export default function App() {
         }`}
       >
         {/* Rate limit banner (shown if rate limit drops below 5) */}
-        {error?.type !== 'RATE_LIMIT' && <RateLimitBanner rateLimit={rateLimit} onOpenAdvanced={openAdvanced} />}
+        {error?.type !== 'RATE_LIMIT' && <RateLimitBanner rateLimit={rateLimit} />}
 
         {/* Home: the form on one side, the animated map on the other */}
         {!saved && !isLoading && (
@@ -262,18 +244,10 @@ export default function App() {
               <InputForm
                 url={url}
                 setUrl={setUrl}
-                geminiKey={geminiKey}
-                setGeminiKey={setGeminiKey}
-                token={token}
-                setToken={setToken}
                 onSubmit={handleAnalyze}
                 isLoading={isLoading}
-                showAdvanced={showAdvanced}
-                setShowAdvanced={setShowAdvanced}
               />
-              {error && (
-                <ErrorMessage error={error} onRetry={() => handleAnalyze()} onOpenAdvanced={openAdvanced} />
-              )}
+              {error && <ErrorMessage error={error} onRetry={() => handleAnalyze()} />}
             </div>
             <RouteMap />
           </div>
@@ -281,7 +255,7 @@ export default function App() {
 
         {/* A failed refresh shows its error above the saved result */}
         {saved && error && (
-          <ErrorMessage error={error} onRetry={() => handleAnalyze(url, true)} onOpenAdvanced={openAdvanced} />
+          <ErrorMessage error={error} onRetry={() => handleAnalyze(url, true)} />
         )}
 
         {/* Loading State Skeleton */}

@@ -1,14 +1,13 @@
 import React from 'react';
-import { AlertCircle, Key, RefreshCw } from 'lucide-react';
+import { AlertCircle, RefreshCw } from 'lucide-react';
 import { AppError } from '../types';
 
 interface ErrorMessageProps {
   error: AppError;
   onRetry?: () => void;
-  onOpenAdvanced?: () => void;
 }
 
-export const ErrorMessage: React.FC<ErrorMessageProps> = ({ error, onRetry, onOpenAdvanced }) => {
+export const ErrorMessage: React.FC<ErrorMessageProps> = ({ error, onRetry }) => {
   return (
     <div role="alert" className="w-full p-4 rounded-xl border border-error/30 bg-error-container space-y-3 animate-fade-in">
       <div className="flex items-start gap-3">
@@ -18,7 +17,7 @@ export const ErrorMessage: React.FC<ErrorMessageProps> = ({ error, onRetry, onOp
 
           {error.type === 'RATE_LIMIT' && (
             <p className="text-sm text-on-surface-variant">
-              Without a token GitHub allows 60 requests an hour. With one, 5,000
+              Without a token GitHub allows 60 requests an hour. Add GITHUB_READ_TOKEN to .env.local for 5,000
             </p>
           )}
 
@@ -41,13 +40,6 @@ export const ErrorMessage: React.FC<ErrorMessageProps> = ({ error, onRetry, onOp
           <button onClick={onRetry} className="btn">
             <RefreshCw className="w-4 h-4" />
             <span>Try again</span>
-          </button>
-        )}
-
-        {error.type === 'RATE_LIMIT' && onOpenAdvanced && (
-          <button onClick={onOpenAdvanced} className="btn">
-            <Key className="w-4 h-4" />
-            <span>Add GitHub token</span>
           </button>
         )}
       </div>
