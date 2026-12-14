@@ -17,6 +17,7 @@ Paste a repo link. It tells you what the project does, how to run it, which file
 - [Project structure](#project-structure)
 - [Status and limits](#status-and-limits)
 - [Contributing](#contributing)
+- [License](#license)
 
 ## Why it exists
 
@@ -99,5 +100,9 @@ Built with React 19, TypeScript, Vite, Tailwind CSS and the Google Gen AI SDK. N
 ## Contributing
 
 Bug reports and pull requests are welcome. Run `npm run lint` and `npm run build` before opening a pull request.
+
+## License
+
+[MIT](LICENSE)
 
 Made by [SVPG](https://github.com/svpg10).
