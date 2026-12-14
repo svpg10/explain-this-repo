@@ -1,13 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Header } from './components/Header';
 import { InputForm } from './components/InputForm';
 import { RateLimitBanner } from './components/RateLimitBanner';
 import { LoadingSkeleton } from './components/LoadingSkeleton';
 import { ResultCard } from './components/ResultCard';
-import { ScoreBreakdown } from './components/ScoreBreakdown';
-import { ArchitectureDiagram } from './components/ArchitectureDiagram';
-import { TrendView } from './components/TrendView';
-import { CompareView } from './components/CompareView';
+import { RouteMap } from './components/RouteMap';
 import { RepoChatbot } from './components/RepoChatbot';
 import { ErrorMessage } from './components/ErrorMessage';
 import {
@@ -15,26 +12,16 @@ import {
   fetchRepoMetadata,
   fetchReadme,
   fetchFileTree,
+  fetchBeginnerIssues,
 } from './services/github';
 import { analyzeRepository, chatWithRepo } from './services/gemini';
-import { calculateRepoScore } from './services/scoring';
-import { generateArchDiagram } from './services/architecture';
-import {
-  AnalysisResult,
-  AppError,
-  ArchitectureDiagramResult,
-  ChatMessage,
-  RateLimitInfo,
-  RepoDetails,
-  ScoreLens,
-  ScoreResult,
-  ScoreSnapshot,
-} from './types';
+import { loadSaved, saveResult, SavedResult } from './services/storage';
+import { AppError, ChatMessage, RateLimitInfo } from './types';
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<'analyzer' | 'compare'>('analyzer');
   const [url, setUrl] = useState('');
   const [token, setToken] = useState(() => localStorage.getItem('github_token') || '');
+  const [geminiKey, setGeminiKey] = useState(() => localStorage.getItem('gemini_key') || '');
   const [isLoading, setIsLoading] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
 
@@ -45,26 +32,24 @@ export default function App() {
   });
 
   const [error, setError] = useState<AppError | null>(null);
-  const [result, setResult] = useState<AnalysisResult | null>(null);
-  const [repoDetails, setRepoDetails] = useState<RepoDetails | null>(null);
-  const [readmePresent, setReadmePresent] = useState<boolean>(true);
-
-  // New Feature States: Score, Architecture, and Snapshots
-  const [scoreResult, setScoreResult] = useState<ScoreResult | null>(null);
-  const [archResult, setArchResult] = useState<ArchitectureDiagramResult | null>(null);
-  const [snapshots, setSnapshots] = useState<ScoreSnapshot[]>([]);
-  const [scoreLens, setScoreLens] = useState<ScoreLens>('balanced');
-
-  // Stored context for the repo-scoped chatbot
-  const [repoContextData, setRepoContextData] = useState<{
-    readmeContent: string | null;
-    treeListing: string;
-  }>({ readmeContent: null, treeListing: '' });
+  // Everything about the analyzed repo, in the same shape it is saved in
+  const [saved, setSaved] = useState<SavedResult | null>(null);
 
   // Chatbot state
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [isSendingChat, setIsSendingChat] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
+  // Bumped when the chat is cleared, so a late answer about the previous repo is dropped
+  const chatVersion = useRef(0);
+
+  const [loadingStep, setLoadingStep] = useState(0);
+
+  const clearChat = () => {
+    chatVersion.current++;
+    setChatMessages([]);
+    setIsSendingChat(false);
+    setChatError(null);
+  };
 
   // Dark mode state
   const [darkMode, setDarkMode] = useState(() => {
@@ -93,7 +78,20 @@ export default function App() {
     }
   }, [token]);
 
-  const handleAnalyze = async (overrideUrl?: string) => {
+  useEffect(() => {
+    if (geminiKey) {
+      localStorage.setItem('gemini_key', geminiKey);
+    } else {
+      localStorage.removeItem('gemini_key');
+    }
+  }, [geminiKey]);
+
+  const show = (key: string, data: SavedResult | null) => {
+    setSaved(data);
+    history.replaceState(null, '', data ? `?repo=${key}` : window.location.pathname);
+  };
+
+  const handleAnalyze = async (overrideUrl?: string, force = false) => {
     const targetInput = overrideUrl !== undefined ? overrideUrl : url;
     const parsed = parseRepoUrl(targetInput);
 
@@ -105,97 +103,56 @@ export default function App() {
       return;
     }
 
+    const key = `${parsed.owner}/${parsed.repo}`;
+    const cached = loadSaved(key);
+
+    setUrl(targetInput);
     setError(null);
-    setResult(null);
-    setRepoDetails(null);
-    setScoreResult(null);
-    setArchResult(null);
-    setChatMessages([]);
-    setChatError(null);
+    // A refresh keeps the chat until the new result arrives
+    if (!force) clearChat();
+
+    if (cached && !force) {
+      show(key, cached);
+      return;
+    }
+
+    setSaved(null);
+    setLoadingStep(0);
     setIsLoading(true);
 
     try {
       // 1. Fetch metadata
       const metadataRes = await fetchRepoMetadata(parsed.owner, parsed.repo, token);
       setRateLimit(metadataRes.rateLimit);
+      const { details } = metadataRes;
 
-      // 2. Concurrently fetch README and File Tree
-      const [readmeRes, treeRes] = await Promise.all([
+      // 2. Concurrently fetch README, File Tree and beginner issues
+      setLoadingStep(1);
+      const [readmeRes, treeRes, issues] = await Promise.all([
         fetchReadme(parsed.owner, parsed.repo, token),
-        fetchFileTree(parsed.owner, parsed.repo, metadataRes.details.defaultBranch, token),
+        fetchFileTree(parsed.owner, parsed.repo, details.defaultBranch, token),
+        fetchBeginnerIssues(details.owner, details.repo, token),
       ]);
 
       if (treeRes.rateLimit.remaining !== null) {
         setRateLimit(treeRes.rateLimit);
       }
 
-      setReadmePresent(readmeRes.content !== null);
-      setRepoContextData({
+      // 3. Gemini explainer
+      setLoadingStep(2);
+      const result = await analyzeRepository(parsed.owner, parsed.repo, readmeRes.content, treeRes.treeListing, geminiKey);
+
+      const data: SavedResult = {
+        savedAt: new Date().toISOString(),
+        details,
+        result,
+        issues,
         readmeContent: readmeRes.content,
         treeListing: treeRes.treeListing,
-      });
-
-      // 3. Concurrently run Gemini Explainer, Scoring Engine, and Architecture Diagram Generator
-      const [analysis, score, architecture] = await Promise.all([
-        analyzeRepository(parsed.owner, parsed.repo, readmeRes.content, treeRes.treeListing),
-        calculateRepoScore(metadataRes.details, readmeRes.content, treeRes.treeListing, scoreLens),
-        Promise.resolve(generateArchDiagram(treeRes.treeListing, readmeRes.content)),
-      ]);
-
-      setRepoDetails(metadataRes.details);
-      setResult(analysis);
-      setScoreResult(score);
-      setArchResult(architecture);
-
-      // Save snapshot for Trend View in localStorage
-      const storageKey = `gitreader_snapshots_${parsed.owner}/${parsed.repo}`;
-      const existingStr = localStorage.getItem(storageKey);
-      let history: ScoreSnapshot[] = existingStr ? JSON.parse(existingStr) : [];
-
-      // Add historical points if new repo to show trend line
-      if (history.length === 0) {
-        const date1 = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString();
-        const date2 = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-
-        history.push({
-          id: '1',
-          repoUrl: `https://github.com/${parsed.owner}/${parsed.repo}`,
-          date: date1,
-          compositeScore: Math.max(40, score.compositeScore - 8),
-          dimensions: {
-            'Tech Stack & Quality': Math.max(40, score.dimensions[0]?.score - 5),
-            'Documentation Quality': Math.max(40, score.dimensions[2]?.score - 10),
-            'Security & Secret Hygiene': Math.max(40, score.dimensions[4]?.score - 2),
-          },
-        });
-
-        history.push({
-          id: '2',
-          repoUrl: `https://github.com/${parsed.owner}/${parsed.repo}`,
-          date: date2,
-          compositeScore: Math.max(45, score.compositeScore - 3),
-          dimensions: {
-            'Tech Stack & Quality': Math.max(45, score.dimensions[0]?.score - 2),
-            'Documentation Quality': Math.max(45, score.dimensions[2]?.score - 4),
-            'Security & Secret Hygiene': Math.max(45, score.dimensions[4]?.score),
-          },
-        });
-      }
-
-      const newSnapshot: ScoreSnapshot = {
-        id: Date.now().toString(),
-        repoUrl: `https://github.com/${parsed.owner}/${parsed.repo}`,
-        date: new Date().toISOString(),
-        compositeScore: score.compositeScore,
-        dimensions: score.dimensions.reduce((acc, d) => {
-          acc[d.name] = d.score;
-          return acc;
-        }, {} as Record<string, number>),
       };
-
-      history.push(newSnapshot);
-      localStorage.setItem(storageKey, JSON.stringify(history));
-      setSnapshots(history);
+      saveResult(key, data);
+      clearChat();
+      show(key, data);
     } catch (err: any) {
       console.error('Analysis error:', err);
       if (err.rateLimit) {
@@ -210,26 +167,24 @@ export default function App() {
         type: errorType,
         message: errorMessage,
       });
+      // A failed refresh keeps the saved copy on screen
+      if (cached) show(key, cached);
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handleLensChange = async (newLens: ScoreLens) => {
-    setScoreLens(newLens);
-    if (repoDetails && repoContextData) {
-      const updatedScore = await calculateRepoScore(
-        repoDetails,
-        repoContextData.readmeContent,
-        repoContextData.treeListing,
-        newLens
-      );
-      setScoreResult(updatedScore);
-    }
-  };
+  // Analyze the repo named in a shared ?repo= link; the ref stops StrictMode running it twice
+  const openedLink = useRef(false);
+  useEffect(() => {
+    if (openedLink.current) return;
+    openedLink.current = true;
+    const repo = new URLSearchParams(window.location.search).get('repo');
+    if (repo) handleAnalyze(repo);
+  }, []);
 
   const handleSendChatMessage = async (text: string) => {
-    if (!repoDetails || !result || isSendingChat) return;
+    if (!saved || isSendingChat) return;
 
     const userMessage: ChatMessage = {
       id: Date.now().toString(),
@@ -242,16 +197,18 @@ export default function App() {
     setChatMessages(newHistory);
     setIsSendingChat(true);
     setChatError(null);
+    const version = chatVersion.current;
 
     try {
       const responseText = await chatWithRepo(
-        repoDetails.owner,
-        repoDetails.repo,
-        result.explainer,
-        repoContextData.readmeContent,
-        repoContextData.treeListing,
+        saved.details.owner,
+        saved.details.repo,
+        saved.result.explainer,
+        saved.readmeContent,
+        saved.treeListing,
         newHistory,
-        text
+        text,
+        geminiKey
       );
 
       const assistantMessage: ChatMessage = {
@@ -261,46 +218,52 @@ export default function App() {
         timestamp: new Date(),
       };
 
-      setChatMessages((prev) => [...prev, assistantMessage]);
+      if (version === chatVersion.current) setChatMessages((prev) => [...prev, assistantMessage]);
     } catch (err: any) {
-      setChatError(err.message || 'Failed to answer message. Please try again.');
+      if (version === chatVersion.current) {
+        setChatError(err.message || 'Failed to answer message. Please try again.');
+      }
     } finally {
-      setIsSendingChat(false);
+      if (version === chatVersion.current) setIsSendingChat(false);
     }
   };
 
   const handleReset = () => {
-    setResult(null);
-    setRepoDetails(null);
+    show('', null);
     setError(null);
-    setScoreResult(null);
-    setArchResult(null);
-    setChatMessages([]);
-    setChatError(null);
+    clearChat();
+  };
+
+  // The token field lives in the input form, which is hidden while a result is showing
+  const openAdvanced = () => {
+    setShowAdvanced(true);
+    if (saved) handleReset();
   };
 
   return (
-    <div className="bg-surface dark:bg-background text-on-surface min-h-screen flex flex-col font-sans selection:bg-primary-container selection:text-on-primary-container transition-colors duration-200">
+    <div className="min-h-screen flex flex-col font-sans selection:bg-primary/25">
       <Header
         darkMode={darkMode}
         onToggleDarkMode={() => setDarkMode(!darkMode)}
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
       />
 
-      <main className="flex-grow flex flex-col items-center px-4 py-6 md:py-8 w-full max-w-4xl mx-auto space-y-4">
-        {activeTab === 'compare' ? (
-          <CompareView githubToken={token} />
-        ) : (
-          <>
-            {/* Rate limit banner (shown if rate limit drops below 5) */}
-            <RateLimitBanner rateLimit={rateLimit} onOpenAdvanced={() => setShowAdvanced(true)} />
+      <main
+        className={`flex-grow flex flex-col px-4 py-6 md:py-10 w-full mx-auto space-y-4 ${
+          saved || isLoading ? 'max-w-3xl' : 'max-w-6xl'
+        }`}
+      >
+        {/* Rate limit banner (shown if rate limit drops below 5) */}
+        {error?.type !== 'RATE_LIMIT' && <RateLimitBanner rateLimit={rateLimit} onOpenAdvanced={openAdvanced} />}
 
-            {/* Input Form (Shown when no active result or loading) */}
-            {!result && !isLoading && (
+        {/* Home: the form on one side, the animated map on the other */}
+        {!saved && !isLoading && (
+          <div className="grid lg:grid-cols-[5fr_6fr] gap-10 lg:gap-14 items-center lg:my-auto">
+            <div className="min-w-0 space-y-4">
               <InputForm
                 url={url}
                 setUrl={setUrl}
+                geminiKey={geminiKey}
+                setGeminiKey={setGeminiKey}
                 token={token}
                 setToken={setToken}
                 onSubmit={handleAnalyze}
@@ -308,82 +271,52 @@ export default function App() {
                 showAdvanced={showAdvanced}
                 setShowAdvanced={setShowAdvanced}
               />
-            )}
+              {error && (
+                <ErrorMessage error={error} onRetry={() => handleAnalyze()} onOpenAdvanced={openAdvanced} />
+              )}
+            </div>
+            <RouteMap />
+          </div>
+        )}
 
-            {/* Error Message */}
-            {error && (
-              <ErrorMessage
-                error={error}
-                onRetry={() => handleAnalyze()}
-                onOpenAdvanced={() => setShowAdvanced(true)}
-              />
-            )}
+        {/* A failed refresh shows its error above the saved result */}
+        {saved && error && (
+          <ErrorMessage error={error} onRetry={() => handleAnalyze(url, true)} onOpenAdvanced={openAdvanced} />
+        )}
 
-            {/* Loading State Skeleton */}
-            {isLoading && <LoadingSkeleton />}
+        {/* Loading State Skeleton */}
+        {isLoading && <LoadingSkeleton stepIndex={loadingStep} />}
 
-            {/* Full Suite of Analysis & Diagnostic Components */}
-            {result && repoDetails && (
-              <div className="w-full space-y-6">
-                <ResultCard
-                  details={repoDetails}
-                  result={result}
-                  onReset={handleReset}
-                  readmePresent={readmePresent}
-                />
+        {saved && (
+          <div className="w-full space-y-6">
+            <ResultCard
+              details={saved.details}
+              result={saved.result}
+              onReset={handleReset}
+              readmePresent={saved.readmeContent !== null}
+              issues={saved.issues}
+              savedAt={saved.savedAt}
+              onRefresh={() => handleAnalyze(url, true)}
+            />
 
-                {/* 1. Repo Scoring Engine Component */}
-                {scoreResult && (
-                  <ScoreBreakdown score={scoreResult} onLensChange={handleLensChange} />
-                )}
-
-                {/* 2. Auto-Generated Architecture Diagram Component */}
-                {archResult && <ArchitectureDiagram architecture={archResult} />}
-
-                {/* 3. Trend View Component */}
-                <TrendView
-                  repoUrl={`https://github.com/${repoDetails.owner}/${repoDetails.repo}`}
-                  snapshots={snapshots}
-                />
-
-                {/* 4. Repo-Scoped Chatbot */}
-                <RepoChatbot
-                  details={repoDetails}
-                  messages={chatMessages}
-                  onSendMessage={handleSendChatMessage}
-                  isSending={isSendingChat}
-                  chatError={chatError}
-                  onClearError={() => setChatError(null)}
-                />
-              </div>
-            )}
-          </>
+            {/* Repo-Scoped Chatbot */}
+            <RepoChatbot
+              details={saved.details}
+              messages={chatMessages}
+              onSendMessage={handleSendChatMessage}
+              isSending={isSendingChat}
+              chatError={chatError}
+              onClearError={() => setChatError(null)}
+            />
+          </div>
         )}
       </main>
 
       {/* Footer */}
-      <footer className="w-full py-8 border-t border-[#c7c4d7]/60 dark:border-slate-800 mt-auto bg-transparent">
-        <div className="max-w-5xl mx-auto px-4 flex flex-col items-center gap-3 text-center text-sm text-slate-500 dark:text-slate-400">
-          <p className="font-normal">Public repos only.</p>
-          <div className="flex items-center gap-6">
-            <a
-              href="https://docs.github.com/en/rest"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-[#4648d4] dark:hover:text-[#8183f6] transition-colors hover:underline underline-offset-4"
-            >
-              Documentation
-            </a>
-            <a
-              href="https://github.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-[#4648d4] dark:hover:text-[#8183f6] transition-colors hover:underline underline-offset-4"
-            >
-              GitHub
-            </a>
-          </div>
-        </div>
+      <footer className="w-full py-4 border-t border-outline-variant mt-auto">
+        <p className="max-w-6xl mx-auto px-4 text-sm text-on-surface-variant">
+          Works with public repos. Data comes from GitHub, summaries are written by Gemini and can be wrong
+        </p>
       </footer>
     </div>
   );

@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
-import { ArrowRight, ChevronDown, ChevronUp, Link as LinkIcon, Settings, Sparkles, Key } from 'lucide-react';
+import React from 'react';
+import { ChevronDown,ChevronUp, Link as LinkIcon, Settings } from 'lucide-react';
 
 interface InputFormProps {
   url: string;
   setUrl: (url: string) => void;
+  geminiKey: string;
+  setGeminiKey: (key: string) => void;
   token: string;
   setToken: (token: string) => void;
   onSubmit: (urlToSubmit?: string) => void;
@@ -22,6 +24,8 @@ const PRESETS = [
 export const InputForm: React.FC<InputFormProps> = ({
   url,
   setUrl,
+  geminiKey,
+  setGeminiKey,
   token,
   setToken,
   onSubmit,
@@ -41,101 +45,102 @@ export const InputForm: React.FC<InputFormProps> = ({
   };
 
   return (
-    <div className="w-full space-y-6">
-      {/* Hero Section */}
-      <section className="w-full text-center space-y-3 mb-2">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 text-xs font-medium">
-          <Sparkles className="w-3.5 h-3.5" />
-          <span>AI-Powered Repository Context</span>
-        </div>
-        <p className="text-zinc-600 dark:text-zinc-400 max-w-[480px] mx-auto text-base sm:text-lg leading-relaxed">
-          Enter a GitHub URL to get a comprehensive explanation of its architecture, patterns, and logic.
+    <div className="w-full space-y-8">
+      <section className="space-y-4">
+        <h1 className="text-4xl sm:text-6xl font-extrabold leading-[1.05] tracking-tight text-balance">
+          Your route to a first pull request
+        </h1>
+        <p className="text-lg text-on-surface-variant leading-relaxed max-w-md">
+          Paste a public GitHub repo. See what it does, how to run it, what to read and which issue to pick
         </p>
       </section>
 
-      {/* Main Form Inputs */}
       <form onSubmit={handleSubmit} className="w-full space-y-4">
-        <div className="relative group">
-          <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none text-zinc-400 dark:text-zinc-500 group-focus-within:text-zinc-900 dark:group-focus-within:text-zinc-100 transition-colors">
-            <LinkIcon className="w-5 h-5" />
+        <div className="flex flex-col sm:flex-row gap-2">
+          <div className="relative flex-1 min-w-0">
+            <LinkIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-outline pointer-events-none" />
+            <input
+              type="text"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              disabled={isLoading}
+              aria-label="GitHub repository URL or owner/repo"
+              placeholder="github.com/owner/repo"
+              className="field min-h-12 pl-10 font-mono text-base"
+              autoCapitalize="none"
+              autoComplete="off"
+              spellCheck="false"
+            />
           </div>
-          <input
-            type="text"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            disabled={isLoading}
-            placeholder="github.com/owner/repo"
-            className="w-full pl-12 pr-4 py-3.5 bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 rounded-xl focus:outline-none focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-2 focus:ring-zinc-900/10 dark:focus:ring-zinc-100/10 transition-all font-mono text-sm sm:text-base placeholder:text-zinc-400 dark:placeholder:text-zinc-500 disabled:opacity-60"
-            autoCapitalize="none"
-            autoComplete="off"
-            spellCheck="false"
-          />
+
+          <button
+            type="submit"
+            disabled={!url.trim() || isLoading}
+            className="btn min-h-12 sm:min-h-12 px-5 border-primary bg-primary text-on-primary hover:bg-primary-container disabled:border-outline-variant disabled:bg-surface-container disabled:text-on-surface-variant disabled:cursor-not-allowed"
+          >
+            <span>Show my route</span>
+          </button>
         </div>
 
-        <button
-          type="submit"
-          disabled={!url.trim() || isLoading}
-          className="w-full py-3.5 bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 dark:text-zinc-900 active:scale-[0.99] text-white font-semibold text-base rounded-xl transition-all shadow-sm flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 cursor-pointer"
-        >
-          {isLoading ? (
-            <>
-              <div className="w-5 h-5 border-2 border-white dark:border-zinc-900 border-t-transparent rounded-full animate-spin" />
-              <span>Analyzing...</span>
-            </>
-          ) : (
-            <>
-              <span>Explain Repository</span>
-              <ArrowRight className="w-5 h-5" />
-            </>
-          )}
-        </button>
-
-        {/* Presets */}
-        <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-          <span className="text-xs text-zinc-500 dark:text-zinc-400 font-medium">Try popular repos:</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm text-on-surface-variant">Or try</span>
           {PRESETS.map((preset) => (
             <button
               key={preset.url}
               type="button"
               disabled={isLoading}
               onClick={() => handlePresetClick(preset.url)}
-              className="px-2.5 py-1 text-xs rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 hover:bg-zinc-200 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-300 font-mono transition-colors disabled:opacity-50 cursor-pointer"
+              className="btn font-normal disabled:opacity-50"
             >
               {preset.label}
             </button>
           ))}
         </div>
 
-        {/* Advanced Toggle */}
-        <div className="flex flex-col items-center pt-1">
+        <div className="pt-4 border-t border-outline-variant">
           <button
             type="button"
             onClick={() => setShowAdvanced(!showAdvanced)}
-            className="flex items-center gap-1.5 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors text-xs font-medium py-1.5 px-3 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+            aria-expanded={showAdvanced}
+            className="flex min-h-11 items-center gap-2 rounded-lg text-sm text-on-surface-variant hover:text-on-surface transition-colors"
           >
             <Settings className="w-4 h-4" />
-            <span>Advanced: add GitHub token</span>
+            <span>Advanced: add your keys</span>
             {showAdvanced ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
           </button>
 
           {showAdvanced && (
-            <div className="w-full mt-3 p-4 border border-zinc-200 dark:border-zinc-800 border-dashed rounded-xl bg-zinc-50 dark:bg-zinc-900/60 space-y-3">
-              <div>
-                <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5 flex items-center gap-1.5">
-                  <Key className="w-3.5 h-3.5 text-zinc-900 dark:text-zinc-100" />
-                  <span>Personal Access Token (Classic or Fine-grained)</span>
-                </label>
-                <input
-                  type="password"
-                  value={token}
-                  onChange={(e) => setToken(e.target.value)}
-                  placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
-                  className="w-full px-3 py-2 bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg font-mono text-xs focus:outline-none focus:border-zinc-900 dark:focus:border-zinc-100"
-                />
-                <p className="mt-1.5 text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed">
-                  Used as <code className="font-mono bg-zinc-200 dark:bg-zinc-800 px-1 py-0.5 rounded text-zinc-800 dark:text-zinc-200">Authorization: Bearer &lt;token&gt;</code> header. Raises GitHub API limit from 60/hr to 5,000/hr.
-                </p>
-              </div>
+            <div className="mt-2 space-y-2">
+              <label htmlFor="gemini-key" className="block text-sm font-medium">
+                Gemini API key
+              </label>
+              <input
+                id="gemini-key"
+                type="password"
+                autoFocus
+                value={geminiKey}
+                onChange={(e) => setGeminiKey(e.target.value)}
+                autoComplete="off"
+                className="field font-mono text-sm"
+              />
+              <p className="text-sm text-on-surface-variant leading-relaxed pb-2">
+                Needed to write summaries. Sent to Google and kept in this browser, so only save it on your own computer
+              </p>
+
+              <label htmlFor="github-token" className="block text-sm font-medium">
+                Personal access token (classic or fine-grained)
+              </label>
+              <input
+                id="github-token"
+                type="password"
+                value={token}
+                onChange={(e) => setToken(e.target.value)}
+                placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
+                className="field font-mono text-sm"
+              />
+              <p className="text-sm text-on-surface-variant leading-relaxed">
+                Sent to GitHub as an <code className="font-mono text-xs">Authorization: Bearer</code> header and kept in this browser. Raises the API limit from 60 to 5,000 requests an hour
+              </p>
             </div>
           )}
         </div>

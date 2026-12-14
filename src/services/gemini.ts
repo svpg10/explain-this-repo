@@ -1,6 +1,43 @@
 import { GoogleGenAI, Type } from '@google/genai';
 import { AnalysisResult, ChatMessage } from '../types';
 
+// Whole lines of the README's code blocks and inline code, without "$ " prompts or trailing comments
+function codeLines(readme: string): Set<string> {
+  const fence = /```[^\n]*\n([\s\S]*?)(?:```|$)/g;
+  const prose = readme.replace(fence, '');
+  const code = [
+    ...[...readme.matchAll(fence)].flatMap((m) => m[1].split('\n')),
+    ...[...prose.matchAll(/`([^`\n]+)`/g)].map((m) => m[1]),
+    ...(prose.match(/^(?: {4}|\t).*$/gm) || []),
+  ];
+  return new Set(code.map((line) => line.trim().replace(/^\$ /, '').replace(/\s+#.*$/, '')));
+}
+
+// Drops anything the model invented: commands must be code in the README, paths must be files in the tree.
+export function guardGrounded(
+  data: { run_commands?: unknown; key_files?: unknown },
+  readmeContent: string | null,
+  treeListing: string
+): Pick<AnalysisResult, 'run_commands' | 'key_files'> {
+  const code = codeLines(readmeContent || '');
+  const run_commands = (Array.isArray(data.run_commands) ? data.run_commands : [])
+    .filter((c): c is string => typeof c === 'string')
+    .map((c) => c.trim())
+    .filter((c) => c && code.has(c));
+
+  const files = new Set(
+    treeListing
+      .split('\n')
+      .filter((l) => !l.endsWith('/') && l !== '...[tree truncated]' && l !== 'File tree unavailable')
+  );
+  const key_files = (Array.isArray(data.key_files) ? data.key_files : [])
+    .filter((f) => typeof f?.role === 'string' && files.delete(f?.path)) // delete also dedupes
+    .map((f) => ({ path: f.path as string, role: f.role as string }))
+    .slice(0, 5);
+
+  return { run_commands: [...new Set(run_commands)], key_files };
+}
+
 /**
  * NOTE: Client-side Gemini API execution as explicitly requested for this serverless applet.
  * The GEMINI_API_KEY environment variable is injected at build/runtime.
@@ -15,7 +52,7 @@ export async function analyzeRepository(
   const apiKey = (customApiKey && customApiKey.trim()) || process.env.GEMINI_API_KEY || '';
 
   if (!apiKey) {
-    throw new Error('Gemini API key is missing. Please check your AI Studio secrets configuration.');
+    throw new Error('No Gemini key is set, so the summary cannot be written. Add your key under "Advanced: add your keys"');
   }
 
   const ai = new GoogleGenAI({
@@ -41,7 +78,9 @@ Respond ONLY with JSON, no markdown fences, in this exact shape:
   "first_pr": {
     "suggestion": "one concrete, scoped first contribution a new dev could make",
     "reasoning": "one sentence on why this is a good starting point"
-  }
+  },
+  "run_commands": ["commands to install and run it, copied verbatim from the README; [] if the README gives none"],
+  "key_files": [{ "path": "3 to 5 files to read first, each path copied exactly from the file tree", "role": "one short sentence on what it does" }]
 }`;
 
   try {
@@ -71,8 +110,25 @@ Respond ONLY with JSON, no markdown fences, in this exact shape:
               },
               required: ['suggestion', 'reasoning'],
             },
+            run_commands: {
+              type: Type.ARRAY,
+              items: { type: Type.STRING },
+              description: 'Install and run commands copied verbatim from the README, empty if none',
+            },
+            key_files: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  path: { type: Type.STRING, description: 'File path exactly as listed in the file tree' },
+                  role: { type: Type.STRING, description: 'One short sentence on what the file does' },
+                },
+                required: ['path', 'role'],
+              },
+              description: '3-5 files to read first',
+            },
           },
-          required: ['explainer', 'stack', 'first_pr'],
+          required: ['explainer', 'stack', 'first_pr', 'run_commands', 'key_files'],
         },
       },
     });
@@ -87,7 +143,7 @@ Respond ONLY with JSON, no markdown fences, in this exact shape:
       throw new Error('Received incomplete response structure from AI model');
     }
 
-    return data;
+    return { ...data, ...guardGrounded(data, readmeContent, treeListing) };
   } catch (err: any) {
     console.error('Gemini API analysis failed:', err);
     throw new Error("Couldn't generate the summary, try again");

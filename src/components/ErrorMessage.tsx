@@ -10,50 +10,44 @@ interface ErrorMessageProps {
 
 export const ErrorMessage: React.FC<ErrorMessageProps> = ({ error, onRetry, onOpenAdvanced }) => {
   return (
-    <div className="w-full p-4 rounded-xl border border-error/30 bg-error-container/30 text-on-error-container space-y-3 animate-fade-in">
+    <div role="alert" className="w-full p-4 rounded-xl border border-error/30 bg-error-container space-y-3 animate-fade-in">
       <div className="flex items-start gap-3">
-        <AlertCircle className="w-5 h-5 text-error shrink-0 mt-0.5" />
-        <div className="flex-1">
-          <p className="text-sm font-semibold text-on-error-container">{error.message}</p>
-          
+        <AlertCircle className="w-[18px] h-[18px] text-error shrink-0 mt-0.5" />
+        <div className="flex-1 min-w-0 space-y-1">
+          <p className="text-sm font-medium">{error.message}</p>
+
           {error.type === 'RATE_LIMIT' && (
-            <p className="mt-1 text-xs opacity-90">
-              GitHub restricts unauthenticated requests to 60 per hour. Add a personal access token above to raise your limit to 5000/hr.
+            <p className="text-sm text-on-surface-variant">
+              Without a token GitHub allows 60 requests an hour. With one, 5,000
             </p>
           )}
 
           {error.type === 'REPO_NOT_FOUND' && (
-            <p className="mt-1 text-xs opacity-90">
-              Please verify the repository owner and name. Only public GitHub repositories are accessible without authentication credentials.
+            <p className="text-sm text-on-surface-variant">
+              Check the owner and repository name
             </p>
           )}
 
           {error.type === 'INVALID_URL' && (
-            <p className="mt-1 text-xs opacity-90">
-              Valid formats include <code className="font-mono bg-surface-container-high px-1 py-0.5 rounded">https://github.com/owner/repo</code> or <code className="font-mono bg-surface-container-high px-1 py-0.5 rounded">owner/repo</code>.
+            <p className="text-sm text-on-surface-variant break-words">
+              Use <code className="font-mono text-xs">https://github.com/owner/repo</code> or <code className="font-mono text-xs">owner/repo</code>
             </p>
           )}
         </div>
       </div>
 
-      <div className="flex items-center gap-2 pt-1 border-t border-error/20">
+      <div className="flex flex-wrap items-center gap-2 pl-[30px]">
         {onRetry && (
-          <button
-            onClick={onRetry}
-            className="px-3 py-1.5 text-xs font-medium rounded-lg bg-surface-container-lowest hover:bg-surface-container border border-outline-variant/60 flex items-center gap-1.5 transition-colors"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>Try Again</span>
+          <button onClick={onRetry} className="btn">
+            <RefreshCw className="w-4 h-4" />
+            <span>Try again</span>
           </button>
         )}
 
         {error.type === 'RATE_LIMIT' && onOpenAdvanced && (
-          <button
-            onClick={onOpenAdvanced}
-            className="px-3 py-1.5 text-xs font-medium rounded-lg bg-primary text-on-primary hover:bg-primary-container flex items-center gap-1.5 transition-colors"
-          >
-            <Key className="w-3.5 h-3.5" />
-            <span>Add GitHub Token</span>
+          <button onClick={onOpenAdvanced} className="btn">
+            <Key className="w-4 h-4" />
+            <span>Add GitHub token</span>
           </button>
         )}
       </div>

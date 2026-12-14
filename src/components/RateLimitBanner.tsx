@@ -16,30 +16,26 @@ export const RateLimitBanner: React.FC<RateLimitBannerProps> = ({ rateLimit, onO
 
   return (
     <div
-      className={`w-full p-3.5 rounded-xl border flex items-start gap-3 text-sm transition-all ${
-        isExceeded
-          ? 'bg-error-container/40 border-error/30 text-on-error-container'
-          : 'bg-amber-500/10 border-amber-500/30 text-amber-900 dark:text-amber-200'
+      role="status"
+      className={`w-full p-4 rounded-xl border flex flex-wrap items-center gap-3 ${
+        isExceeded ? 'bg-error-container border-error/30' : 'bg-warning-container border-warning/30'
       }`}
     >
-      <AlertTriangle className={`w-5 h-5 shrink-0 mt-0.5 ${isExceeded ? 'text-error' : 'text-amber-500'}`} />
-      <div className="flex-1 text-xs sm:text-sm">
-        <p className="font-semibold">
+      <AlertTriangle className={`w-[18px] h-[18px] shrink-0 ${isExceeded ? 'text-error' : 'text-warning'}`} />
+      <div className="flex-1 min-w-48 text-sm">
+        <p className="font-medium tabular-nums">
           {isExceeded
             ? 'GitHub rate limit reached (0 remaining)'
             : `GitHub rate limit low: ${rateLimit.remaining}/${rateLimit.limit || 60} remaining`}
         </p>
-        <p className="mt-0.5 text-xs opacity-90">
-          Add a personal access token in Advanced settings to raise your limit to 5000 requests/hr.
+        <p className="text-on-surface-variant">
+          A personal access token raises your limit to 5,000 requests an hour
         </p>
       </div>
       {onOpenAdvanced && (
-        <button
-          onClick={onOpenAdvanced}
-          className="shrink-0 px-2.5 py-1 text-xs font-medium rounded-lg bg-background/80 hover:bg-background border border-outline-variant/60 flex items-center gap-1 transition-colors"
-        >
-          <Key className="w-3.5 h-3.5" />
-          <span>Add Token</span>
+        <button onClick={onOpenAdvanced} className="btn">
+          <Key className="w-4 h-4" />
+          <span>Add token</span>
         </button>
       )}
     </div>

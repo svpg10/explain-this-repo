@@ -1,51 +1,182 @@
 @import "tailwindcss";
 
-@theme {
-  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-heading: 'Outfit', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+/* dark: follows the toggle's .dark class, not the OS setting */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* A transit map: signage lettering, navy ink, and one colour per line */
+@theme static {
+  --font-sans: 'Overpass', system-ui, sans-serif;
+  --font-mono: 'Overpass Mono', ui-monospace, monospace;
+
+  --color-background: #f3f6fa;
+  --color-surface: #ffffff;
+  --color-surface-container-low: #eaeff6;
+  --color-surface-container: #dde4ee;
+  --color-on-surface: #101d42;
+  --color-on-surface-variant: #47557a;
+  --color-outline: #6a769a;
+  --color-outline-variant: rgb(16 29 66 / 0.14);
+  --color-primary: #1657d9;
+  --color-primary-container: #0f44ae;
+  --color-on-primary: #ffffff;
+  --color-line-blue: #1657d9;
+  --color-line-red: #d92d27;
+  --color-line-yellow: #f2a900;
+  --color-line-green: #00875a;
+  --color-on-line: #ffffff;
+  --color-error: #b91c1c;
+  --color-error-container: #fef2f2;
+  --color-warning: #92400e;
+  --color-warning-container: #fffbeb;
+
+  --animate-fade-in: fade-in 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  @keyframes fade-in {
+    from { opacity: 0; transform: translateY(8px); }
+  }
 }
 
 @layer base {
   :root {
-    --color-primary: #09090b;
-    --color-primary-container: #18181b;
-    --color-on-primary: #ffffff;
-    --color-background: #fafafa;
-    --color-surface: #ffffff;
-    --color-surface-container-low: #f4f4f5;
-    --color-surface-container: #e4e4e7;
-    --color-surface-container-high: #d4d4d8;
-    --color-surface-container-lowest: #ffffff;
-    --color-on-surface: #09090b;
-    --color-on-surface-variant: #52525b;
-    --color-outline: #71717a;
-    --color-outline-variant: #e4e4e7;
+    color-scheme: light;
   }
 
   .dark {
-    --color-primary: #ffffff;
-    --color-primary-container: #f4f4f5;
-    --color-on-primary: #09090b;
-    --color-background: #09090b;
-    --color-surface: #18181b;
-    --color-surface-container-low: #27272a;
-    --color-surface-container: #3f3f46;
-    --color-surface-container-high: #52525b;
-    --color-surface-container-lowest: #09090b;
-    --color-on-surface: #f4f4f5;
-    --color-on-surface-variant: #a1a1aa;
-    --color-outline: #71717a;
-    --color-outline-variant: #27272a;
+    color-scheme: dark;
+    /* the night service map */
+    --color-background: #0e1634;
+    --color-surface: #16204a;
+    --color-surface-container-low: #1f2b5c;
+    --color-surface-container: #2a376c;
+    --color-on-surface: #eef2ff;
+    --color-on-surface-variant: #b4bee0;
+    --color-outline: #8592c2;
+    --color-outline-variant: rgb(238 242 255 / 0.14);
+    --color-primary: #7aa2ff;
+    --color-primary-container: #9dbbff;
+    --color-on-primary: #0e1634;
+    --color-line-blue: #7aa2ff;
+    --color-line-red: #ff7a6e;
+    --color-line-yellow: #ffc53d;
+    --color-line-green: #3ecf96;
+    --color-on-line: #0e1634;
+    --color-error: #ff8589;
+    --color-error-container: #2a1718;
+    --color-warning: #f5c16c;
+    --color-warning-container: #2a2113;
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-on-surface);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  .lucide {
+    stroke-width: 1.5;
+  }
+
+  /* without motion every element just sits in its final state */
+  @media (prefers-reduced-motion: reduce) {
+    .animate-fade-in,
+    .route-map *,
+    .train {
+      animation: none !important;
+      transition: none !important;
+    }
   }
 }
 
-body {
-  background-color: var(--color-background);
-  color: var(--color-on-surface);
-  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  -webkit-font-smoothing: antialiased;
-}
+@layer components {
+  .route-map {
+    font-size: 19px; /* drawn at 560 wide, so this stays readable on a phone */
+  }
 
-h1, h2, h3, h4, h5, h6, .font-heading {
-  font-family: 'Outfit', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  .route-map .line {
+    fill: none;
+    stroke-width: 11;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .route-map .draw {
+    stroke-dasharray: 100;
+    animation: draw 900ms cubic-bezier(0.65, 0, 0.35, 1) both;
+  }
+
+  .route-map .progress {
+    stroke-dasharray: 100;
+    transition: stroke-dashoffset 1.2s cubic-bezier(0.65, 0, 0.35, 1);
+  }
+
+  .route-map .appear {
+    animation: fade-in 400ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .route-map.is-paused * {
+    animation-play-state: paused;
+  }
+
+  .route-map .halo {
+    paint-order: stroke;
+    stroke: var(--color-background);
+    stroke-width: 6;
+  }
+
+  @keyframes draw {
+    from { stroke-dashoffset: 100; opacity: 0; }
+    1% { opacity: 1; }
+  }
+
+  /* A results page is one line with stops; the train follows the scroll */
+  .rail::before {
+    content: '';
+    position: absolute;
+    top: 0.75rem;
+    bottom: 0;
+    left: 9px;
+    width: 6px;
+    border-radius: 3px;
+    background: var(--color-line-blue);
+  }
+
+  .train {
+    position: sticky;
+    top: 45vh;
+    display: block;
+    width: 12px;
+    height: 28px;
+    margin-left: 6px;
+    border: 3px solid var(--color-on-surface);
+    border-radius: 6px;
+    background: var(--color-surface);
+  }
+
+  .stop-ring {
+    position: absolute;
+    left: -2.5rem;
+    top: 2px;
+    width: 24px;
+    height: 24px;
+    border-radius: 9999px;
+    border: 5px solid var(--color-on-surface);
+    background: var(--color-surface);
+    z-index: 2;
+  }
+
+  .btn {
+    @apply inline-flex min-h-11 sm:min-h-9 items-center justify-center gap-2 rounded-lg border border-outline-variant bg-surface px-3 text-sm font-medium text-on-surface transition-colors hover:bg-surface-container-low;
+  }
+
+  .field {
+    @apply w-full min-h-11 rounded-lg border border-outline/80 bg-surface px-3 text-on-surface placeholder:text-outline disabled:opacity-60;
+  }
 }

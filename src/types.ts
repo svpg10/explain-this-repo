@@ -7,6 +7,9 @@ export interface RepoDetails {
   forks?: number;
   openIssues?: number;
   language?: string;
+  pushedAt?: string;
+  archived?: boolean;
+  license?: string;
 }
 
 export interface AnalysisResult {
@@ -16,6 +19,13 @@ export interface AnalysisResult {
     suggestion: string;
     reasoning: string;
   };
+  run_commands: string[];
+  key_files: { path: string; role: string }[];
+}
+
+export interface BeginnerIssue {
+  title: string;
+  url: string;
 }
 
 export interface RateLimitInfo {
@@ -42,70 +52,3 @@ export interface ChatMessage {
   content: string;
   timestamp: Date;
 }
-
-export interface DimensionScore {
-  name: string;
-  key: 'techStack' | 'functionality' | 'documentation' | 'maintenance' | 'security' | 'uiScore';
-  score: number; // 0 - 100
-  weight: number; // e.g. 0.20
-  evaluable: boolean;
-  evidence: string[];
-}
-
-export interface ScoreWeights {
-  techStack: number;
-  functionality: number;
-  documentation: number;
-  maintenance: number;
-  security: number;
-  uiScore: number;
-}
-
-export type ScoreLens = 'balanced' | 'recruiter' | 'contributor' | 'security';
-
-export interface ScoreResult {
-  compositeScore: number;
-  lens: ScoreLens;
-  dimensions: DimensionScore[];
-  claimedFeaturesCheck?: Array<{
-    feature: string;
-    verdict: 'confirmed' | 'partial' | 'not found';
-    reasoning: string;
-  }>;
-  demoUrl?: string | null;
-}
-
-export interface ArchitectureDiagramResult {
-  diagrammable: boolean;
-  mermaidSyntax: string | null;
-  moduleSummary: Array<{
-    name: string;
-    role: string;
-    fileCount: number;
-  }>;
-  reason?: string;
-}
-
-export interface ScoreSnapshot {
-  id: string;
-  repoUrl: string;
-  commitSha?: string;
-  date: string;
-  compositeScore: number;
-  dimensions: Record<string, number>;
-  summaryDelta?: string;
-}
-
-export interface ComparisonResult {
-  repos: Array<{
-    details: RepoDetails;
-    analysis: AnalysisResult;
-    score: ScoreResult;
-  }>;
-  winner: {
-    overall: string;
-    perDimension: Record<string, string>;
-  };
-  notableGaps: string[];
-}
-
